@@ -31,7 +31,7 @@ import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
 import frc.robot.subsystems.vision.VisionIOPhotonVisionSim;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
-import frc.robot.subsystems.elevator;
+
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
  * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
@@ -41,7 +41,6 @@ import frc.robot.subsystems.elevator;
 public class RobotContainer {
   // Values
   private double MaxSpeed = 4.39; // kSpeedAt12Volts desired top speed
-  private final Motor m_Motor = new Motor();
   // Subsystems
   private final Drive drive;
   private final Vision vision;
