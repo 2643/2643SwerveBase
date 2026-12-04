@@ -45,6 +45,7 @@ import frc.robot.Constants;
 import frc.robot.Constants.Mode;
 import frc.robot.generated.TunerConstants;
 import frc.robot.util.LocalADStarAK;
+import java.util.Optional;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import org.littletonrobotics.junction.AutoLogOutput;
@@ -174,6 +175,14 @@ public class Drive extends SubsystemBase {
                     pose.getRotation().getRadians(), sample.heading));
     Logger.recordOutput("Odometry/TrajectorySetpoint", sample.getPose());
     runVelocity(ChassisSpeeds.fromFieldRelativeSpeeds(fieldSpeeds, pose.getRotation()));
+  }
+
+  /**
+   * Returns the odometry pose at a past timestamp (for lining up camera frames with where the robot
+   * was when the picture was taken). Empty if that time is no longer in the pose buffer.
+   */
+  public Optional<Pose2d> getPoseAt(double timestampSeconds) {
+    return poseEstimator.sampleAt(timestampSeconds);
   }
 
   @Override
