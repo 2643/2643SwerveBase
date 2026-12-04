@@ -7,7 +7,14 @@
 
 package frc.robot;
 
-import static frc.robot.subsystems.vision.VisionConstants.*;
+import static frc.robot.subsystems.vision.VisionConstants.camera0Name;
+import static frc.robot.subsystems.vision.VisionConstants.camera1Name;
+import static frc.robot.subsystems.vision.VisionConstants.camera2Name;
+import static frc.robot.subsystems.vision.VisionConstants.camera3Name;
+import static frc.robot.subsystems.vision.VisionConstants.robotToCamera0;
+import static frc.robot.subsystems.vision.VisionConstants.robotToCamera1;
+import static frc.robot.subsystems.vision.VisionConstants.robotToCamera2;
+import static frc.robot.subsystems.vision.VisionConstants.robotToCamera3;
 
 import choreo.auto.AutoFactory;
 import com.pathplanner.lib.auto.AutoBuilder;
@@ -153,6 +160,9 @@ public class RobotContainer {
     // Set up auto routines
     autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
     autoChooser.addOption("Choreo Test", choreoTestAuto());
+    autoChooser.addOption("Choreo Test2", choreoTest2Auto());
+    autoChooser.addOption("sideways", choreoSidewaysAuto());
+    autoChooser.addOption("figure8", choreoFigure8Auto());
 
     // Set up SysId routines
     autoChooser.addOption(
@@ -221,6 +231,30 @@ public class RobotContainer {
             autoFactory.trajectoryCmd("test"),
             Commands.runOnce(drive::stop, drive))
         .withName("Choreo Test");
+  }
+
+  private Command choreoTest2Auto() {
+    return Commands.sequence(
+            autoFactory.resetOdometry("test2"),
+            autoFactory.trajectoryCmd("test2"),
+            Commands.runOnce(drive::stop, drive))
+        .withName("Choreo Test2");
+  }
+
+  private Command choreoSidewaysAuto() {
+    return Commands.sequence(
+            autoFactory.resetOdometry("sideways"),
+            autoFactory.trajectoryCmd("sideways"),
+            Commands.runOnce(drive::stop, drive))
+        .withName("sideways");
+  }
+
+  private Command choreoFigure8Auto() {
+    return Commands.sequence(
+            autoFactory.resetOdometry("figure8"),
+            autoFactory.trajectoryCmd("figure8"),
+            Commands.runOnce(drive::stop, drive))
+        .withName("figure8");
   }
 
   /**
