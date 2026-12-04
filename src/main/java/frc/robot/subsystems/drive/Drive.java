@@ -9,6 +9,7 @@ package frc.robot.subsystems.drive;
 
 import static edu.wpi.first.units.Units.*;
 
+import choreo.trajectory.SwerveSample;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.PIDConstants;
@@ -20,6 +21,7 @@ import edu.wpi.first.hal.FRCNetComm.tInstances;
 import edu.wpi.first.hal.FRCNetComm.tResourceType;
 import edu.wpi.first.hal.HAL;
 import edu.wpi.first.math.Matrix;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -98,6 +100,11 @@ public class Drive extends SubsystemBase {
   private SwerveDrivePoseEstimator poseEstimator =
       new SwerveDrivePoseEstimator(kinematics, rawGyroRotation, lastModulePositions, Pose2d.kZero);
 
+  // Choreo trajectory following controllers (field-relative pose error -> extra velocity)
+  private final PIDController choreoXController = new PIDController(5.0, 0.0, 0.0);
+  private final PIDController choreoYController = new PIDController(5.0, 0.0, 0.0);
+  private final PIDController choreoHeadingController = new PIDController(5.0, 0.0, 0.0);
+
   public Drive(
       GyroIO gyroIO,
       ModuleIO flModuleIO,
@@ -137,6 +144,9 @@ public class Drive extends SubsystemBase {
           Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
         });
 
+    // Heading wraps around at +/- pi
+    choreoHeadingController.enableContinuousInput(-Math.PI, Math.PI);
+
     // Configure SysId
     sysId =
         new SysIdRoutine(
@@ -147,6 +157,23 @@ public class Drive extends SubsystemBase {
                 (state) -> Logger.recordOutput("Drive/SysIdState", state.toString())),
             new SysIdRoutine.Mechanism(
                 (voltage) -> runCharacterization(voltage.in(Volts)), null, this));
+  }
+
+  /**
+   * Follows one sample of a Choreo trajectory. Called every loop by ChoreoLib's AutoFactory while a
+   * trajectory command is running. Uses the path's feedforward speeds plus PID on pose error.
+   */
+  public void followTrajectory(SwerveSample sample) {
+    Pose2d pose = getPose();
+    ChassisSpeeds fieldSpeeds =
+        new ChassisSpeeds(
+            sample.vx + choreoXController.calculate(pose.getX(), sample.x),
+            sample.vy + choreoYController.calculate(pose.getY(), sample.y),
+            sample.omega
+                + choreoHeadingController.calculate(
+                    pose.getRotation().getRadians(), sample.heading));
+    Logger.recordOutput("Odometry/TrajectorySetpoint", sample.getPose());
+    runVelocity(ChassisSpeeds.fromFieldRelativeSpeeds(fieldSpeeds, pose.getRotation()));
   }
 
   @Override
