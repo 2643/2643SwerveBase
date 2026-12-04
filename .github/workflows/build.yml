@@ -8,7 +8,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    container: wpilib/roborio-cross-ubuntu:2024-22.04
+    # Ubuntu 24.04 image: PhotonVision 2026 sim libraries need a newer libstdc++ than 22.04 has
+    container: wpilib/roborio-cross-ubuntu:2025-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

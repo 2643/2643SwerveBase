@@ -7,6 +7,9 @@
 
 package frc.robot;
 
+import static frc.robot.subsystems.objectdetection.ObjectDetectionConstants.objectCameraName;
+import static frc.robot.subsystems.objectdetection.ObjectDetectionConstants.robotToObjectCamera;
+import static frc.robot.subsystems.objectdetection.ObjectDetectionConstants.simStartPose;
 import static frc.robot.subsystems.vision.VisionConstants.camera0Name;
 import static frc.robot.subsystems.vision.VisionConstants.camera1Name;
 import static frc.robot.subsystems.vision.VisionConstants.camera2Name;
@@ -27,6 +30,8 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.DriveToObject;
+import frc.robot.commands.ObjectCommands;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
@@ -34,6 +39,10 @@ import frc.robot.subsystems.drive.GyroIOPigeon2;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOSim;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
+import frc.robot.subsystems.objectdetection.ObjectDetection;
+import frc.robot.subsystems.objectdetection.ObjectDetectionIO;
+import frc.robot.subsystems.objectdetection.ObjectDetectionIOPhotonVision;
+import frc.robot.subsystems.objectdetection.ObjectDetectionIOPhotonVisionSim;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
@@ -53,6 +62,7 @@ public class RobotContainer {
   // Subsystems
   private final Drive drive;
   private final Vision vision;
+  private final ObjectDetection objectDetection;
 
   // Controller
   private final CommandXboxController controller = new CommandXboxController(0);
@@ -85,6 +95,13 @@ public class RobotContainer {
                 new VisionIOPhotonVision(camera1Name, robotToCamera1),
                 new VisionIOPhotonVision(camera2Name, robotToCamera2),
                 new VisionIOPhotonVision(camera3Name, robotToCamera3));
+
+        objectDetection =
+            new ObjectDetection(
+                new ObjectDetectionIOPhotonVision(objectCameraName),
+                robotToObjectCamera,
+                drive::getPose,
+                drive::getPoseAt);
 
         // The ModuleIOTalonFXS implementation provides an example implementation for
         // TalonFXS controller connected to a CANdi with a PWM encoder. The
@@ -122,6 +139,17 @@ public class RobotContainer {
                 new VisionIOPhotonVisionSim(camera1Name, robotToCamera1, drive::getPose),
                 new VisionIOPhotonVisionSim(camera2Name, robotToCamera2, drive::getPose),
                 new VisionIOPhotonVisionSim(camera3Name, robotToCamera3, drive::getPose));
+
+        objectDetection =
+            new ObjectDetection(
+                new ObjectDetectionIOPhotonVisionSim(
+                    objectCameraName, robotToObjectCamera, drive::getPose),
+                robotToObjectCamera,
+                drive::getPose,
+                drive::getPoseAt);
+
+        // Start the sim robot on the field, facing the sim game pieces
+        drive.setPose(simStartPose);
         break;
 
       default:
@@ -141,6 +169,10 @@ public class RobotContainer {
                 new VisionIO() {},
                 new VisionIO() {},
                 new VisionIO() {});
+
+        objectDetection =
+            new ObjectDetection(
+                new ObjectDetectionIO() {}, robotToObjectCamera, drive::getPose, drive::getPoseAt);
         break;
     }
 
@@ -163,6 +195,10 @@ public class RobotContainer {
     autoChooser.addOption("Choreo Test2", choreoTest2Auto());
     autoChooser.addOption("sideways", choreoSidewaysAuto());
     autoChooser.addOption("figure8", choreoFigure8Auto());
+    autoChooser.addOption(
+        "Collect Objects (Vision)", ObjectCommands.collectObjectsAuto(drive, objectDetection, 3));
+    autoChooser.addOption(
+        "Pathfind To Object (Vision)", ObjectCommands.pathfindToNearest(drive, objectDetection));
 
     // Set up SysId routines
     autoChooser.addOption(
@@ -208,6 +244,9 @@ public class RobotContainer {
                 () -> controller.getLeftY(),
                 () -> controller.getLeftX(),
                 () -> Rotation2d.kZero));
+
+    // Drive the intake onto the nearest detected game piece while left bumper is held
+    controller.leftBumper().whileTrue(new DriveToObject(drive, objectDetection));
 
     // Switch to X pattern when X button is pressed
     controller.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
