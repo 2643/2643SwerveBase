@@ -9,6 +9,7 @@ package frc.robot;
 
 import static frc.robot.subsystems.vision.VisionConstants.*;
 
+import choreo.auto.AutoFactory;
 import com.pathplanner.lib.auto.AutoBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -30,6 +31,7 @@ import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
 import frc.robot.subsystems.vision.VisionIOPhotonVisionSim;
+import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
 /**
@@ -50,6 +52,9 @@ public class RobotContainer {
 
   // Dashboard inputs
   private final LoggedDashboardChooser<Command> autoChooser;
+
+  // Choreo auto factory (loads paths from deploy/choreo)
+  private final AutoFactory autoFactory;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
@@ -132,8 +137,22 @@ public class RobotContainer {
         break;
     }
 
+    // Set up Choreo
+    autoFactory =
+        new AutoFactory(
+            drive::getPose, // where the robot thinks it is
+            drive::setPose, // reset odometry at the start of a path
+            drive::followTrajectory, // called every loop with the current path sample
+            true, // flip the path for the red alliance
+            drive,
+            (trajectory, isStarting) ->
+                Logger.recordOutput(
+                    "Odometry/Trajectory",
+                    isStarting ? trajectory.getPoses() : new Pose2d[0])); // show in AdvantageScope
+
     // Set up auto routines
     autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
+    autoChooser.addOption("Choreo Test", choreoTestAuto());
 
     // Set up SysId routines
     autoChooser.addOption(
@@ -193,6 +212,15 @@ public class RobotContainer {
                             new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                     drive)
                 .ignoringDisable(true));
+  }
+
+  /** Choreo "test" path: reset odometry to the path's start pose, drive the path, then stop. */
+  private Command choreoTestAuto() {
+    return Commands.sequence(
+            autoFactory.resetOdometry("test"),
+            autoFactory.trajectoryCmd("test"),
+            Commands.runOnce(drive::stop, drive))
+        .withName("Choreo Test");
   }
 
   /**
